@@ -172,8 +172,8 @@ bool installAndRestart(){
     std::error_code ec;std::filesystem::copy_file(exe,helper,std::filesystem::copy_options::overwrite_existing,ec);
     if(ec){status(State::Failed,"Could not prepare the built-in FLUS helper.");return false;}
     const auto installDir=exe.parent_path();
-    std::wstring command=L"\\""+helper.wstring()+L"\\" --flus-update --pid "+std::to_wstring(GetCurrentProcessId())+
-        L" --target \\""+exe.wstring()+L"\\" --zip \\""+g_stagedZip.wstring()+L"\\"";
+    std::wstring command = L"\"" + helper.wstring() + L"\" --flus-update --pid " + std::to_wstring(GetCurrentProcessId()) +
+        L" --target \"" + exe.wstring() + L"\" --zip \"" + g_stagedZip.wstring() + L"\"";
     STARTUPINFOW si{};si.cb=sizeof(si);PROCESS_INFORMATION pi{};
     if(!CreateProcessW(helper.c_str(),command.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,
         installDir.c_str(),&si,&pi)){DeleteFileW(helper.c_str());status(State::Failed,"Could not launch the built-in FLUS helper.");return false;}
@@ -216,7 +216,7 @@ int runUpdateHelperMode(){
         "  Start-Sleep -Seconds 2; Remove-Item -LiteralPath $Backup -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item -LiteralPath $Root -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item -LiteralPath $Zip -Force -ErrorAction SilentlyContinue\n"
         "} catch { exit 20 }\n";
     {std::ofstream out(script,std::ios::binary|std::ios::trunc);if(!out)return 7;out<<ps;}
-    auto quote=[](const std::wstring&s){return L"\\""+s+L"\\"";};
+    auto quote=[](const std::wstring& value){ return L"\"" + value + L"\""; };
     std::wstring powershell=L"powershell.exe -NoProfile -ExecutionPolicy Bypass -File "+quote(script.wstring())+
         L" -Target "+quote(target.wstring())+L" -Zip "+quote(zip.wstring())+L" -Root "+quote(root.wstring())+L" -Backup "+quote(backup.wstring());
     STARTUPINFOW si{};si.cb=sizeof(si);PROCESS_INFORMATION pi{};
