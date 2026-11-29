@@ -37,10 +37,11 @@ void InitializeWebView(HWND hwnd) {
                     return result;
                 }
 
-                return environment->CreateCoreWebView2Controller(
+                ComPtr<ICoreWebView2Environment> environmentRef = environment;
+                return environmentRef->CreateCoreWebView2Controller(
                     hwnd,
                     Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
-                        [hwnd, environment](HRESULT controllerResult, ICoreWebView2Controller* controller) -> HRESULT {
+                        [hwnd, environmentRef](HRESULT controllerResult, ICoreWebView2Controller* controller) -> HRESULT {
                             if (FAILED(controllerResult) || !controller) return controllerResult;
 
                             g_controller = controller;
