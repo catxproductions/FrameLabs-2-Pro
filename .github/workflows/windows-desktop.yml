@@ -38,7 +38,7 @@ jobs:
 
       - name: Configure
         shell: pwsh
-        run: cmake -S native -B build -A x64 "-DWEBVIEW2_SDK_DIR=$env:GITHUB_WORKSPACE/packages/Microsoft.Web.WebView2" "-DFL2PRO_VERSION=$env:FL2PRO_VERSION"
+        run: cmake -S native -B build -A x64 "-DWEBVIEW2_SDK_DIR=$env:GITHUB_WORKSPACE/packages/Microsoft.Web.WebView2.1.0.2903.40" "-DFL2PRO_VERSION=$env:FL2PRO_VERSION"
 
       - name: Build
         run: cmake --build build --config Release
