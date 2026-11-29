@@ -48,3 +48,26 @@ npm run check
 ```
 
 The tests check example JSON integrity, asset and worker URLs, CPU-worker diagnostic and live body-integration math, CPU member-constraint projection, selectable CPU fallback, backend wiring into both node and debris motion, GPU-unavailable handling, fixed-step/UI wiring, nonlinear contact response, submersion/buoyancy, quality selection, moisture shading, dust/smoke particle lifetime and caps, and particle-render/event wiring. These automated tests do not replace an interactive browser/hardware test of the complete game.
+
+
+## FrameLabs 2 Pro — Windows desktop build (experimental)
+
+The Windows desktop host is being introduced in stages. The current desktop shell embeds the existing web interface using Microsoft Edge WebView2; simulation logic remains in JavaScript until individual systems are ported to native C++.
+
+### Build locally
+
+Requirements: Windows 10/11, CMake, Visual Studio 2022 C++ build tools, and the Microsoft Edge WebView2 Runtime.
+
+1. Download the Microsoft WebView2 SDK NuGet package:
+   `nuget install Microsoft.Web.WebView2 -Version 1.0.2903.40 -OutputDirectory packages`
+2. Configure:
+   `cmake -S native -B build -A x64 -DWEBVIEW2_SDK_DIR="%CD%\\packages\\Microsoft.Web.WebView2"`
+3. Build:
+   `cmake --build build --config Release`
+4. Place the repository's `index.html`, `css/`, and `js/` beside the executable in an `assets/` folder. The desktop host loads `assets/index.html`.
+
+### Downloads
+
+The GitHub Actions Windows workflow creates a portable ZIP containing the executable and its web assets. The ZIP is the recommended download; the EXE is not intended to be separated from its `assets/` folder. The WebView2 Runtime is a Windows prerequisite and is not bundled in this experimental build.
+
+This is an experimental desktop wrapper, not yet a native C++ physics engine. Native physics migration will happen incrementally after the desktop shell is stable.
