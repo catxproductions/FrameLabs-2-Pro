@@ -4,6 +4,8 @@ on:
   workflow_dispatch:
   pull_request:
   push:
+    branches:
+      - main
     tags:
       - "v*"
 
@@ -17,6 +19,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Determine application version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF.StartsWith("refs/tags/v")) {
+            $version = $env:GITHUB_REF_NAME.Substring(1)
+          } else {
+            $version = "0.1.$env:GITHUB_RUN_NUMBER"
+          }
+          "FL2PRO_VERSION=$version" >> $env:GITHUB_ENV
+
       - name: Set up CMake
         uses: lukka/get-cmake@latest
 
@@ -26,12 +38,12 @@ jobs:
 
       - name: Configure
         shell: pwsh
-        run: cmake -S native -B build -A x64 "-DWEBVIEW2_SDK_DIR=$env:GITHUB_WORKSPACE/packages/Microsoft.Web.WebView2"
+        run: cmake -S native -B build -A x64 "-DWEBVIEW2_SDK_DIR=$env:GITHUB_WORKSPACE/packages/Microsoft.Web.WebView2" "-DFL2PRO_VERSION=$env:FL2PRO_VERSION"
 
       - name: Build
         run: cmake --build build --config Release
 
-      - name: Assemble portable package
+      - name: Assemble portable package and checksum
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist/FrameLabs2Pro/assets/css | Out-Null
@@ -41,6 +53,8 @@ jobs:
           Copy-Item js/* dist/FrameLabs2Pro/assets/js/ -Recurse -Force
           Copy-Item build/Release/FrameLabs2Pro.exe dist/FrameLabs2Pro/FrameLabs2Pro.exe
           Compress-Archive -Path dist/FrameLabs2Pro -DestinationPath dist/FrameLabs2Pro-Portable.zip -Force
+          $hash = (Get-FileHash dist/FrameLabs2Pro-Portable.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  FrameLabs2Pro-Portable.zip" | Set-Content dist/FrameLabs2Pro-Portable.zip.sha256 -Encoding ascii
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
@@ -48,12 +62,27 @@ jobs:
           name: FrameLabs2Pro-Windows-x64
           path: |
             dist/FrameLabs2Pro-Portable.zip
-            dist/FrameLabs2Pro/FrameLabs2Pro.exe
+            dist/FrameLabs2Pro-Portable.zip.sha256
+          if-no-files-found: error
 
-      - name: Publish GitHub Release
+      - name: Publish latest Windows release from main
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.FL2PRO_VERSION }}
+          name: FrameLabs 2 Pro v${{ env.FL2PRO_VERSION }}
+          target_commitish: main
+          files: |
+            dist/FrameLabs2Pro-Portable.zip
+            dist/FrameLabs2Pro-Portable.zip.sha256
+          generate_release_notes: true
+          make_latest: true
+
+      - name: Publish manually tagged release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: |
             dist/FrameLabs2Pro-Portable.zip
-            dist/FrameLabs2Pro/FrameLabs2Pro.exe
+            dist/FrameLabs2Pro-Portable.zip.sha256
+          generate_release_notes: true

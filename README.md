@@ -1,73 +1,25 @@
-# FrameLab — original structural sandbox with adaptive physics and compute helpers
+# FrameLabs 2 Pro
 
-This package is based on the supplied original FrameLab project. It preserves the original building examples, structural solver, layout, materials, failure flow, and canvas renderer while adding a reduced-order contact/environment model and a few optional interaction/rendering systems.
+FrameLabs 2 Pro is the Pro branch of the FrameLabs 2 structural sandbox. The web simulation currently retains its JavaScript physics and rendering systems, while the experimental Windows desktop shell hosts the interface through Microsoft Edge WebView2.
 
-## Run
+## Run in a browser
 
-Serve the folder over HTTP/HTTPS (for example, GitHub Pages or `python -m http.server`), then open `index.html`. Do not launch with `file://` when testing workers or WebGPU. GPU availability depends on browser, OS, driver, device and secure-context support.
+Serve the repository over HTTP/HTTPS (for example, GitHub Pages or `python -m http.server`) and open `index.html`. Do not use `file://` when testing workers or WebGPU.
 
-## New behavior
+## Windows desktop build
 
-- **120 Hz fixed substeps** use a capped accumulator, bounded catch-up work, swept debris/member contact checks, and quality-dependent iterative member constraints. On very slow frames, excess wall-clock time is intentionally discarded to avoid a spiral of death; physics cannot guarantee perfect real-time catch-up on a heavily overloaded device.
-- **Material-pair friction and restitution** vary smoothly with relative contact speed and the surface-moisture setting, with different material parameters for steel, concrete, wood, flammable composite and explosive composite.
-- **Impact deformation** combines a temporary elastic component (which recovers over time) with a persistent plastic component. This is a simplified member-level deformation model, not a full deformable-mesh or mass-spring soft-body solver.
-- **Environmental forces** add area/mass-scaled quadratic drag and density-dependent buoyancy to loose debris, plus a reduced buoyancy/drag response on structural nodes when water is enabled. Parameters use normalized game units and are illustrative, not SI-calibrated.
-- **Gravity Tether (`T`)** lets the user click-drag a nearby joint or debris member with a damped, force-capped spring; detached members can swing, rotate, collide and settle when released.
-- **Adaptive quality** performs a brief synthetic CPU constraint benchmark and, where available, a supplemental WebGPU demand/capacity-scan benchmark. Entry/Balanced/Enthusiast presets tune constraint iterations, debris and particle caps, render pixel ratio, contact-shadow approximation, and atmospheric/wet highlights. Manual presets remain selected instead of being overwritten by the automatic result.
-- **Moisture and water sliders** influence contact response and provide lightweight Canvas2D material/water visual cues.
-- **Collapse dust and fire smoke** use world-space particles: member failures produce soft, expanding dust bursts, fast ground impacts kick up larger plumes, and burning structural members/debris continuously emit gray smoke that rises, drifts and fades. Particle motion runs on the render clock (including while physics is paused), and each quality preset limits the active particle budget to avoid unbounded growth. These are layered Canvas2D sprites, not volumetric simulation.
-- **Hide UI (`H`)** expands the simulation canvas; **Icons: On/Off (`O`)** hides annotation clutter such as grid lines, node dots, labels, load arrows, contact/failure markers, hover hints and status banners. Both floating controls stay available.
+The Windows x64 desktop application embeds the existing web interface in a native Win32 window using Microsoft Edge WebView2. The WebView2 Runtime must be installed on the computer.
 
-## CPU worker and WebGPU physics integration
+The GitHub Actions workflow builds a portable ZIP containing `FrameLabs2Pro.exe` and its required `assets/` folder. Extract the ZIP and keep the folder structure intact.
 
-- The **Physics compute** selector offers Auto, CPU worker, WebGPU (with CPU fallback), and main-thread CPU compatibility modes.
-- `js/compute-worker.js` performs live batched semi-implicit integration of structural-node and debris positions, velocities, and angular state off the main thread. It also runs ordered Gauss-Seidel member-length constraint iterations and the follow-up velocity projection, and retains the demand/capacity diagnostic scan.
-- `js/compute-backends.js` exposes the same packed-body integration kernel on CPU and WebGPU. Auto mode uses the CPU worker for small batches and can select WebGPU for batches of 256+ dynamic bodies when the API is available; explicit WebGPU mode attempts the GPU for any non-empty batch and falls back to the CPU worker if initialization or dispatch fails.
-- The WebGPU compute shader processes body integrations in parallel. It copies the updated body state back to JavaScript each physics substep, so GPU/API readback overhead may outweigh the benefit for small simulations. The CPU worker is the recommended default unless GPU mode performs better on the target device.
-- Force assembly, material/environment calculations, structural analysis and load-path propagation, failure/damage rules, and collision/contact decisions remain in the authoritative JavaScript solver on the CPU. The iterative numerical member-constraint pass runs in the CPU worker; body motion integration runs in the CPU worker or WebGPU. This does **not** claim that every structural or collision rule has been ported to WGSL.
-- GPU initialization/dispatch errors degrade to CPU worker and then a main-thread CPU implementation if a worker is unavailable. Worker URLs are resolved relative to the backend script for GitHub Pages subpaths.
+## FLUS — FrameLabs Update Service
 
-## Pre-calculation and replay
+FLUS is embedded in `FrameLabs2Pro.exe`; there is no separate updater application. On startup, it checks the latest GitHub Release for this repository. When a newer version is available, the app offers to download it.
 
-- **Pre-calculate** advances the existing authoritative `stepPhysics(DT)` solver ahead of wall-clock time, yields between small batches so the page can update progress, and supports cancellation. The starting simulation state is restored when baking finishes or is cancelled.
-- The bake stores full-state graph snapshots at 0.25-second simulation intervals. Replay offers timeline seeking, play/pause/stop, and 0.25×, 0.5×, 1×, and 2× playback speeds. Seeking restores a recorded checkpoint; it does not integrate intermediate frames between checkpoints.
-- Snapshot cloning preserves object prototypes, cycles, shared references, and typed arrays so structural links continue to reference the cloned members and nodes. An estimated 64 MiB checkpoint budget bounds memory use; very large designs may stop baking early.
-- Replay checks the design layout, environment inputs, quality preset, and compute backend before playback. If those inputs no longer match, bake again. The checkpoints are an in-memory session feature and are not exported in the BuildingMap JSON file.
-- Pre-calculation uses the selected compute backend through the same solver path; it does not create a second physics engine. Replay is a playback of recorded checkpoints, not a validated engineering analysis or a guarantee of bit-for-bit deterministic recomputation.
+Before installation, FLUS verifies the complete portable package with its published SHA-256 checksum. It then starts a temporary copy of the same executable in updater-helper mode, waits for the game to close, stages the new executable and web assets, and restarts the updated application. Existing files are backed up during replacement so the helper can restore them if installation fails.
 
-## Rendering and modeling limits
+New Windows releases are published automatically when changes reach `main`, and manually pushed `v*` tags can also publish a release. FLUS uses those GitHub Releases as its update source. Updates replace the application executable and its `assets/` directory; keep saved files outside that directory.
 
-FrameLab is a 2D Canvas simulation. Contact shadows, wet highlights, haze and water appearance are Canvas2D approximations; this is not a true 3D screen-space contact-shadow or volumetric-lighting pipeline. The structural engine retains force assembly, load propagation, connectivity, failure and collision response on the CPU; repeated member constraint projections run in the CPU worker, while node/debris integration can run through the CPU worker or WebGPU backend. The new material/environment model and visual deformation improve feedback but are not a validated engineering or finite-element solver. Do not use the simulation for real structural design or safety decisions.
+## Native migration
 
-## Checks
-
-Run:
-
-```sh
-npm run check
-```
-
-The tests check example JSON integrity, asset and worker URLs, CPU-worker diagnostic and live body-integration math, CPU member-constraint projection, selectable CPU fallback, backend wiring into both node and debris motion, GPU-unavailable handling, fixed-step/UI wiring, nonlinear contact response, submersion/buoyancy, quality selection, moisture shading, dust/smoke particle lifetime and caps, and particle-render/event wiring. These automated tests do not replace an interactive browser/hardware test of the complete game.
-
-
-## FrameLabs 2 Pro — Windows desktop build (experimental)
-
-The Windows desktop host is being introduced in stages. The current desktop shell embeds the existing web interface using Microsoft Edge WebView2; simulation logic remains in JavaScript until individual systems are ported to native C++.
-
-### Build locally
-
-Requirements: Windows 10/11, CMake, Visual Studio 2022 C++ build tools, and the Microsoft Edge WebView2 Runtime.
-
-1. Download the Microsoft WebView2 SDK NuGet package:
-   `nuget install Microsoft.Web.WebView2 -Version 1.0.2903.40 -OutputDirectory packages`
-2. Configure:
-   `cmake -S native -B build -A x64 -DWEBVIEW2_SDK_DIR="%CD%\\packages\\Microsoft.Web.WebView2"`
-3. Build:
-   `cmake --build build --config Release`
-4. Place the repository's `index.html`, `css/`, and `js/` beside the executable in an `assets/` folder. The desktop host loads `assets/index.html`.
-
-### Downloads
-
-The GitHub Actions Windows workflow creates a portable ZIP containing the executable and its web assets. The ZIP is the recommended download; the EXE is not intended to be separated from its `assets/` folder. The WebView2 Runtime is a Windows prerequisite and is not bundled in this experimental build.
-
-This is an experimental desktop wrapper, not yet a native C++ physics engine. Native physics migration will happen incrementally after the desktop shell is stable.
+This is an incremental desktop transition, not yet a native C++ physics engine. Simulation calculations still run in JavaScript on the user's hardware. Native computation can be introduced system by system without replacing the web interface.
