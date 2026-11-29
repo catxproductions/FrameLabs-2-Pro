@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <stdexcept>
 #include <cctype>
+#include <iterator>
 
 #ifndef FL2PRO_VERSION
 #define FL2PRO_VERSION "0.1.0"
@@ -195,18 +196,20 @@ int runUpdateHelperMode(){
     auto script=std::filesystem::path(temp)/(L"FrameLabs2Pro-FLUS-"+std::to_wstring(GetCurrentProcessId())+L".ps1");
     std::error_code ec;std::filesystem::create_directories(root,ec);if(ec)return 6;
     const std::string ps=
-        "$ErrorActionPreference='Stop'\n"
         "param([string]$Target,[string]$Zip,[string]$Root,[string]$Backup)\n"
+        "$ErrorActionPreference='Stop'\n"
         "$Install=Split-Path -Parent $Target\n"
         "try {\n"
         "  Expand-Archive -LiteralPath $Zip -DestinationPath $Root -Force\n"
         "  $Payload=Join-Path $Root 'FrameLabs2Pro'\n"
         "  if (!(Test-Path (Join-Path $Payload 'FrameLabs2Pro.exe')) -or !(Test-Path (Join-Path $Payload 'assets/index.html'))) { throw 'Update package contents are incomplete.' }\n"
         "  New-Item -ItemType Directory -Force -Path $Backup | Out-Null\n"
-        "  if (Test-Path $Target) { Move-Item -LiteralPath $Target -Destination (Join-Path $Backup 'FrameLabs2Pro.exe') -Force }\n"
-        "  if (Test-Path (Join-Path $Install 'assets')) { Move-Item -LiteralPath (Join-Path $Install 'assets') -Destination (Join-Path $Backup 'assets') -Force }\n"
-        "  try { Move-Item -LiteralPath (Join-Path $Payload 'FrameLabs2Pro.exe') -Destination $Target -Force; Move-Item -LiteralPath (Join-Path $Payload 'assets') -Destination (Join-Path $Install 'assets') -Force }\n"
-        "  catch { if (Test-Path $Target) { Remove-Item -LiteralPath $Target -Force }; if (Test-Path (Join-Path $Install 'assets')) { Remove-Item -LiteralPath (Join-Path $Install 'assets') -Recurse -Force }; if (Test-Path (Join-Path $Backup 'FrameLabs2Pro.exe')) { Move-Item (Join-Path $Backup 'FrameLabs2Pro.exe') $Target -Force }; if (Test-Path (Join-Path $Backup 'assets')) { Move-Item (Join-Path $Backup 'assets') (Join-Path $Install 'assets') -Force }; throw }\n"
+        "  try {\n"
+        "    if (Test-Path $Target) { Move-Item -LiteralPath $Target -Destination (Join-Path $Backup 'FrameLabs2Pro.exe') -Force }\n"
+        "    if (Test-Path (Join-Path $Install 'assets')) { Move-Item -LiteralPath (Join-Path $Install 'assets') -Destination (Join-Path $Backup 'assets') -Force }\n"
+        "    Move-Item -LiteralPath (Join-Path $Payload 'FrameLabs2Pro.exe') -Destination $Target -Force\n"
+        "    Move-Item -LiteralPath (Join-Path $Payload 'assets') -Destination (Join-Path $Install 'assets') -Force\n"
+        "  } catch { if (Test-Path $Target) { Remove-Item -LiteralPath $Target -Force }; if (Test-Path (Join-Path $Install 'assets')) { Remove-Item -LiteralPath (Join-Path $Install 'assets') -Recurse -Force }; if (Test-Path (Join-Path $Backup 'FrameLabs2Pro.exe')) { Move-Item (Join-Path $Backup 'FrameLabs2Pro.exe') $Target -Force }; if (Test-Path (Join-Path $Backup 'assets')) { Move-Item (Join-Path $Backup 'assets') (Join-Path $Install 'assets') -Force }; throw }\n"
         "  Start-Process -FilePath $Target -WorkingDirectory $Install\n"
         "  Start-Sleep -Seconds 2; Remove-Item -LiteralPath $Backup -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item -LiteralPath $Root -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item -LiteralPath $Zip -Force -ErrorAction SilentlyContinue\n"
         "} catch { exit 20 }\n";
@@ -219,7 +222,7 @@ int runUpdateHelperMode(){
         target.parent_path().c_str(),&si,&pi))return 8;
     WaitForSingleObject(pi.hProcess,120000);DWORD code=1;GetExitCodeProcess(pi.hProcess,&code);
     CloseHandle(pi.hThread);CloseHandle(pi.hProcess);
-    if(code!=0)return 9;
+    if(code!=0){MessageBoxW(nullptr,L"FLUS could not finish installing the update. Your previous application files were preserved where possible.",L"FrameLabs 2 Pro — FLUS",MB_OK|MB_ICONERROR);return 9;}
     wchar_t self[MAX_PATH]{};DWORD n=GetModuleFileNameW(nullptr,self,MAX_PATH);
     if(n&&n<MAX_PATH)MoveFileExW(self,nullptr,MOVEFILE_DELAY_UNTIL_REBOOT);
     return 0;
