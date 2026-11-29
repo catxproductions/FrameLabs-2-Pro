@@ -202,6 +202,7 @@ int runUpdateHelperMode(){
         "try {\n"
         "  Expand-Archive -LiteralPath $Zip -DestinationPath $Root -Force\n"
         "  $Payload=Join-Path $Root 'FrameLabs2Pro'\n"
+        "  if (!(Test-Path $Payload)) { $Payload=$Root }\n"
         "  if (!(Test-Path (Join-Path $Payload 'FrameLabs2Pro.exe')) -or !(Test-Path (Join-Path $Payload 'assets/index.html'))) { throw 'Update package contents are incomplete.' }\n"
         "  New-Item -ItemType Directory -Force -Path $Backup | Out-Null\n"
         "  $HadExe=Test-Path $Target; $HadAssets=Test-Path (Join-Path $Install 'assets'); $MovedExe=$false; $MovedAssets=$false; $InstalledExe=$false; $InstalledAssets=$false\n"
