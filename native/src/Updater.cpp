@@ -69,7 +69,7 @@ bool requestBytes(const std::wstring& url,std::vector<unsigned char>& out) {
 std::string asString(const std::vector<unsigned char>& b){return {b.begin(),b.end()};}
 std::wstring widen(const std::string& s){
     if(s.empty())return {}; int n=MultiByteToWideChar(CP_UTF8,0,s.c_str(),(int)s.size(),nullptr,0);
-    std::wstring w(n,L'\\0'); MultiByteToWideChar(CP_UTF8,0,s.c_str(),(int)s.size(),w.data(),n); return w;
+    std::wstring w(n,L'\0'); MultiByteToWideChar(CP_UTF8,0,s.c_str(),(int)s.size(),w.data(),n); return w;
 }
 std::string field(const std::string& json,const std::string& key){
     std::regex re("\\\""+key+"\\\"\\s*:\\s*\\\"([^\\\"]*)\\\""); std::smatch m;
